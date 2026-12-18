@@ -14,6 +14,10 @@ composer_version: "2"
 web_environment: []
 nodejs_version: "24"
 corepack_enable: false
+hooks:
+    post-start:
+        # Base de datos para los tests (phpunit.xml usa DB_DATABASE=testing).
+        - exec: "psql -d postgres -tAc \"SELECT 1 FROM pg_database WHERE datname = 'testing'\" | grep -q 1 || createdb testing"
 
 # Key features of DDEV's config.yaml:
 
