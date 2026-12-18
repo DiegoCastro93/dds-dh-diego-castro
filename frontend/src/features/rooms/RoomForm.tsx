@@ -22,15 +22,20 @@ interface RoomFormProps {
   roomTypes: RoomType[]
   /** Registro que se edita; null para agregar. */
   editing: HotelRoom | null
-  /** Se llama al guardar una edición o al cancelarla. */
-  onEditEnd: () => void
+  /**
+   * Se llama tras agregar o editar con éxito. El padre vuelve a montar el
+   * formulario (nueva `key`), así queda vacío por completo: valores, errores y alertas.
+   */
+  onSaved: () => void
+  /** Cancela la edición. */
+  onCancelEdit: () => void
 }
 
 /**
  * Formulario para agregar o editar habitaciones. La acomodación se filtra según
  * el tipo elegido y la cantidad no puede superar las habitaciones disponibles.
  */
-export function RoomForm({ hotel, roomTypes, editing, onEditEnd }: RoomFormProps) {
+export function RoomForm({ hotel, roomTypes, editing, onSaved, onCancelEdit }: RoomFormProps) {
   const toast = useToast()
   const createRoom = useCreateRoom(hotel.id)
   const updateRoom = useUpdateRoom(hotel.id)
@@ -46,7 +51,6 @@ export function RoomForm({ hotel, roomTypes, editing, onEditEnd }: RoomFormProps
     setError,
     setValue,
     getValues,
-    reset,
     control,
     formState: { errors, isSubmitting },
   } = useForm<RoomFormValues, unknown, RoomFormOutput>({
@@ -70,12 +74,12 @@ export function RoomForm({ hotel, roomTypes, editing, onEditEnd }: RoomFormProps
       if (editing) {
         await updateRoom.mutateAsync({ roomId: editing.id, input })
         toast.success('Habitaciones actualizadas.')
-        onEditEnd()
       } else {
         await createRoom.mutateAsync(input)
         toast.success(`Se agregaron ${pluralizeRooms(input.quantity)}.`)
-        reset(EMPTY)
       }
+
+      onSaved()
     } catch (error) {
       setFormError(applyServerErrors(error, setError, FIELDS))
     }
@@ -154,7 +158,7 @@ export function RoomForm({ hotel, roomTypes, editing, onEditEnd }: RoomFormProps
 
         <div className="flex justify-end gap-3 rounded-b-xl border-t border-slate-200 bg-slate-50 px-5 py-4">
           {editing && (
-            <Button variant="secondary" onClick={onEditEnd} disabled={isSubmitting}>
+            <Button variant="secondary" onClick={onCancelEdit} disabled={isSubmitting}>
               Cancelar
             </Button>
           )}

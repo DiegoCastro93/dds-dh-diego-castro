@@ -57,6 +57,9 @@ function HotelDetailContent({ hotel, roomTypes }: { hotel: HotelDetail; roomType
   const deleteRoom = useDeleteRoom(hotel.id)
 
   const [editingId, setEditingId] = useState<number | null>(null)
+  // Cambiarla vuelve a montar el formulario de habitaciones, que queda vacío.
+  const [roomFormVersion, setRoomFormVersion] = useState(0)
+  const resetRoomForm = () => setRoomFormVersion((version) => version + 1)
   const [deletingRoom, setDeletingRoom] = useState<HotelRoom | null>(null)
   const [deletingHotel, setDeletingHotel] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -71,7 +74,10 @@ function HotelDetailContent({ hotel, roomTypes }: { hotel: HotelDetail; roomType
     try {
       await deleteRoom.mutateAsync(deletingRoom.id)
       toast.success(`Se eliminaron ${pluralizeRooms(deletingRoom.quantity)} ${deletingRoom.room_type.name} · ${deletingRoom.accommodation.name}.`)
+      // Si se borró la fila en edición, se vuelve al alta; si no, se conserva la
+      // edición, recargada con los datos guardados (cambia el cupo disponible).
       if (editingId === deletingRoom.id) setEditingId(null)
+      resetRoomForm()
     } catch (error) {
       setActionError(error instanceof ApiError ? error.message : 'No se pudieron eliminar las habitaciones.')
     } finally {
@@ -157,11 +163,15 @@ function HotelDetailContent({ hotel, roomTypes }: { hotel: HotelDetail; roomType
         </Card>
 
         <RoomForm
-          key={editing?.id ?? 'new'}
+          key={`${editing?.id ?? 'new'}-${roomFormVersion}`}
           hotel={hotel}
           roomTypes={roomTypes}
           editing={editing}
-          onEditEnd={() => setEditingId(null)}
+          onSaved={() => {
+            setEditingId(null)
+            resetRoomForm()
+          }}
+          onCancelEdit={() => setEditingId(null)}
         />
       </div>
 
