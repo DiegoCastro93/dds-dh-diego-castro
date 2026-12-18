@@ -46,9 +46,9 @@ El proyecto tiene dos partes **totalmente desacopladas** que solo se comunican p
 | Capa | Tecnología |
 |---|---|
 | Backend | PHP 8.4, Laravel 13.48, PHPUnit 12, Pint |
-| Base de datos | PostgreSQL 18 |
+| Base de datos | PostgreSQL 18 en local, 19 en producción |
 | Entorno local del backend | DDEV 1.25 (Docker): nginx + PHP-FPM + PostgreSQL |
-| Producción | Laravel Cloud (API + Serverless Postgres) y Vercel (frontend) |
+| Producción | Laravel Cloud (API + Serverless Postgres 19) y Vercel (frontend) |
 | Frontend | React 19, TypeScript 6, Vite 8, React Router 8 |
 | Datos y formularios | TanStack Query 5, React Hook Form 7, Zod 4 |
 | Estilos | Tailwind CSS 4 |
@@ -176,6 +176,7 @@ Interpretaciones de los requisitos y decisiones que conviene conocer:
 - **CORS** permite solo los orígenes de `FRONTEND_URL`, que acepta varios separados por coma (por ejemplo `http://localhost:5173,http://127.0.0.1:5173`).
 - **Mensajes en español** (`APP_LOCALE=es`). Los datos falsos de las factories usan `es_ES`, porque Faker no tiene `es_CO`.
 - **Tests contra PostgreSQL**, no SQLite. DDEV crea la base `testing` al arrancar, así que los índices funcionales, los `CHECK` y los bloqueos se prueban en el mismo motor de producción.
+- **PostgreSQL 18 en local, 19 en producción.** DDEV usa la 18; la base de Laravel Cloud quedó en la 19, la predeterminada de Serverless Postgres. El esquema solo usa funciones estándar (índice sobre `lower(name)`, `CHECK`, FK compuesta) y la suite completa pasa también contra PostgreSQL 19.
 
 ## Cómo correrlo en local (paso a paso)
 
@@ -319,6 +320,7 @@ El dump se generó con `--no-owner --no-privileges`, así que se puede restaurar
 | `npm run dev` dice `Port 5173 is already in use` | Ya hay otro servidor de Vite abierto. Ciérralo (`Ctrl + C` en su terminal) y vuelve a intentar. Si necesitas otro puerto, agrega ese origen a `FRONTEND_URL` del backend. |
 | `ddev artisan test` falla con `database "testing" does not exist` | Corre `ddev restart`. Al arrancar, DDEV crea la base `testing` que usan los tests. |
 | `npm install` falla o Vite exige otra versión de Node | Instala Node.js 22 LTS (Vite 8 necesita 20.19 o superior). |
+| `npm` muestra `EBADENGINE Unsupported engine` con `required: { node: '22.x' }` | Es solo un aviso: tu Node no es 22.x, la versión que `frontend/package.json` fija para Vercel. Con 20.19 o superior funciona igual, pero lo recomendable es usar Node 22. |
 | `npm run build` falla con `VITE_API_URL debe ser la URL de la API` | Falta `frontend/.env` (o la variable `VITE_API_URL`). Créalo con `cp .env.example .env`. El build se niega a compilar sin la URL de la API para no publicar una aplicación rota. |
 
 ## Despliegue
@@ -330,21 +332,22 @@ flowchart LR
     U["Navegador"] -- "HTTPS" --> V["Vercel<br/>frontend/ (estático)"]
     U -- "HTTPS + JSON<br/>CORS: solo el dominio de Vercel" --> LB["Balanceador de Laravel Cloud"]
     LB -- "X-Forwarded-Proto: https" --> API["Laravel Cloud<br/>backend/ (PHP 8.4)"]
-    API --> PG[("Serverless Postgres 18<br/>Laravel Cloud")]
+    API --> PG[("Serverless Postgres 19<br/>Laravel Cloud")]
 ```
 
 | | URL |
 |---|---|
-| Aplicación (Vercel) | `https://<front>.vercel.app` *(se completa tras el primer despliegue)* |
-| API (Laravel Cloud) | `https://<api>.laravel.cloud/api/v1` *(se completa tras el primer despliegue)* |
+| Aplicación (Vercel) | https://dds-dh-diego-castro.vercel.app |
+| API (Laravel Cloud) | https://dds-dh-diego-castro-production-3xfhfn.laravel.cloud/api/v1 |
+| Base de datos | Serverless Postgres 19 de Laravel Cloud |
 
-En los pasos, `<api>` y `<front>` son los dominios que asigna cada plataforma.
+Los pasos usan estos dominios. Si despliegas en otras cuentas, cámbialos por los que te asigne cada plataforma.
 
 ### 1. API en Laravel Cloud
 
 1. **Crear la aplicación:** conecta el repositorio de GitHub, rama `main`, y elige **`backend`** como directorio raíz (*root directory*). Cloud usa esa carpeta para el build, los comandos y la ejecución.
 2. **Runtime:** en *General Settings*, elige **PHP 8.4**. El predeterminado de Cloud es una versión más nueva, pero el proyecto se desarrolla y prueba en 8.4.
-3. **Base de datos:** agrega un recurso **Serverless Postgres**, versión **18**, y adjúntalo al entorno. Cloud inyecta `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD`. Usa la conexión directa que inyecta Cloud, no el *pooler*.
+3. **Base de datos:** agrega un recurso **Serverless Postgres** y adjúntalo al entorno. Producción usa la versión **19**, la predeterminada de Cloud (en local es la 18; ver [Decisiones y supuestos](#decisiones-y-supuestos)); la 18 también sirve. Cloud inyecta `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD`. Usa la conexión directa que inyecta Cloud, no el *pooler*.
 4. **Comandos de build:**
    ```bash
    composer install --no-dev --optimize-autoloader --no-interaction
@@ -363,14 +366,14 @@ En los pasos, `<api>` y `<front>` son los dominios que asigna cada plataforma.
    | `APP_ENV` | `production` | |
    | `APP_DEBUG` | `false` | Nunca `true` en producción: expondría trazas y configuración. |
    | `APP_KEY` | `base64:…` | Si Cloud no la generó, crea una con `ddev artisan key:generate --show` (desde `backend/`) y pégala. |
-   | `APP_URL` | `https://<api>.laravel.cloud` | Sin `/api`. |
+   | `APP_URL` | `https://dds-dh-diego-castro-production-3xfhfn.laravel.cloud` | Sin `/api`. |
    | `APP_LOCALE` | `es` | Mensajes de validación en español. |
-   | `FRONTEND_URL` | `https://<front>.vercel.app` | Único origen permitido por CORS. Si luego usas un dominio propio, agrégalo separado por coma. |
+   | `FRONTEND_URL` | `https://dds-dh-diego-castro.vercel.app` | Único origen permitido por CORS. Si luego usas un dominio propio, agrégalo separado por coma. |
    | `SESSION_DRIVER` | `cookie` | La API no usa sesiones; así las visitas a `/` no escriben en la base ni la despiertan. |
    | `DB_SSLMODE` | `require` | Conexión cifrada con la base. |
 
    No agregues las `DB_*` (las inyecta Cloud al adjuntar la base) ni `LOG_CHANNEL`: Cloud usa su propio canal (`laravel-cloud-socket`) para que los logs lleguen a su panel, y uno personalizado lo reemplazaría.
-7. **Desplegar** y anotar el dominio `https://<api>.laravel.cloud`. Comprueba que `https://<api>.laravel.cloud/api/v1/cities` responde un JSON con 31 ciudades.
+7. **Desplegar** y anotar el dominio que asigna Cloud (aquí, `https://dds-dh-diego-castro-production-3xfhfn.laravel.cloud`). Comprueba que `https://dds-dh-diego-castro-production-3xfhfn.laravel.cloud/api/v1/cities` responde un JSON con 31 ciudades.
 8. **Hotel de ejemplo, una sola vez:** en la pestaña *Commands* del entorno, abre la consola y corre:
    ```bash
    php artisan db:seed --class=DemoSeeder --force
@@ -380,14 +383,14 @@ En los pasos, `<api>` y `<front>` son los dominios que asigna cada plataforma.
 ### 2. Frontend en Vercel
 
 1. **Importar el proyecto:** elige el mismo repositorio y, en *Root Directory*, escribe **`frontend`**. El preset (Vite), la instalación (`npm ci`), el build (`npm run build`) y la carpeta de salida (`dist`) vienen de [`frontend/vercel.json`](frontend/vercel.json), así que no hay que cambiarlos.
-2. **Node.js:** en *Settings → Build and Deployment*, elige **22.x**, la versión con la que se prueba el proyecto.
+2. **Node.js:** no hay que tocar el panel. `frontend/package.json` fija `"engines": { "node": "22.x" }`, la versión con la que se prueba el proyecto, y Vercel la usa en lugar de la del panel.
 3. **Variable de entorno** para *Production*:
 
    | Variable | Valor | Nota |
    |---|---|---|
-   | `VITE_API_URL` | `https://<api>.laravel.cloud/api` | Sin `/v1` ni `/` al final. Se incrusta al compilar: si la cambias, vuelve a desplegar. |
+   | `VITE_API_URL` | `https://dds-dh-diego-castro-production-3xfhfn.laravel.cloud/api` | Sin `/v1` ni `/` al final. Se incrusta al compilar: si la cambias, vuelve a desplegar. |
 
-4. **Desplegar** y anotar el dominio `https://<front>.vercel.app`.
+4. **Desplegar** y anotar el dominio que asigna Vercel (aquí, `https://dds-dh-diego-castro.vercel.app`).
 
 ### 3. Conectar ambos
 
@@ -396,8 +399,8 @@ En Laravel Cloud, pon en `FRONTEND_URL` el dominio de Vercel y **vuelve a desple
 ### 4. Comprobación final
 
 ```bash
-API=https://<api>.laravel.cloud
-FRONT=https://<front>.vercel.app
+API=https://dds-dh-diego-castro-production-3xfhfn.laravel.cloud
+FRONT=https://dds-dh-diego-castro.vercel.app
 
 curl -s -o /dev/null -w '%{http_code}\n' $API/up                       # 200
 curl -s "$API/api/v1/hotels" | grep -o '"first":"https:'                 # "first":"https: (paginación con https)

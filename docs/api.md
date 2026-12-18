@@ -3,7 +3,7 @@
 API JSON del sistema de gestión de hoteles. La consume el frontend (`frontend/src/api/`), pero se puede usar desde cualquier cliente HTTP.
 
 - **URL base (local, DDEV):** `https://decameron-api.ddev.site/api/v1`
-- **URL base (producción, Laravel Cloud):** `https://<api>.laravel.cloud/api/v1` (ver [Despliegue](../README.md#despliegue))
+- **URL base (producción, Laravel Cloud):** `https://dds-dh-diego-castro-production-3xfhfn.laravel.cloud/api/v1` (ver [Despliegue](../README.md#despliegue))
 - **Formato:** JSON. En `POST`, `PUT` y `PATCH` se envía `Content-Type: application/json`.
 - **Autenticación:** ninguna (no se requiere).
 - **Idioma:** los mensajes de error vienen en español.
@@ -12,6 +12,8 @@ Los ejemplos de este documento son respuestas reales de la API en el entorno loc
 
 ```bash
 API=https://decameron-api.ddev.site/api/v1
+# o, contra producción:
+# API=https://dds-dh-diego-castro-production-3xfhfn.laravel.cloud/api/v1
 ```
 
 > Si `curl` se queja del certificado, corre una vez `mkcert -install` (ver el [README](../README.md#problemas-comunes)) o agrega `-k` a los comandos.
