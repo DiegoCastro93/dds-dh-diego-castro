@@ -16,7 +16,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // En producción la app solo recibe tráfico a través del balanceador de la
+        // plataforma (Laravel Cloud), que termina HTTPS y reenvía la petición por HTTP.
+        // Confiar en sus cabeceras X-Forwarded-* permite que Laravel sepa que la
+        // petición original fue HTTPS y genere las URLs (p. ej. la paginación) con https.
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Todo error de api/* responde JSON, aunque falte "Accept: application/json".

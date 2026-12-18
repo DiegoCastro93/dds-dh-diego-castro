@@ -10,7 +10,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | Solo la API acepta peticiones de otros orígenes, y únicamente desde los
-    | definidos en FRONTEND_URL (varios separados por coma).
+    | definidos en FRONTEND_URL (varios separados por coma). A cada origen se le
+    | quitan los espacios y la "/" final, porque el header Origin nunca la trae.
     |
     | To learn more: https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS
     |
@@ -21,7 +22,7 @@ return [
     'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 
     'allowed_origins' => array_values(array_filter(array_map(
-        trim(...),
+        static fn (string $origin): string => rtrim(trim($origin), '/'),
         explode(',', (string) env('FRONTEND_URL', 'http://localhost:5173')),
     ))),
 

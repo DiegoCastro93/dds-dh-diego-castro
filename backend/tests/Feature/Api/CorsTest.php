@@ -8,12 +8,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * CORS: solo los orígenes de FRONTEND_URL (phpunit.xml define dos,
- * separados por coma) pueden llamar a la API desde el navegador.
+ * CORS: solo los orígenes de FRONTEND_URL pueden llamar a la API desde el
+ * navegador. phpunit.xml define dos, separados por coma; el segundo con espacios
+ * y "/" final, como se escribiría por error al pegar una URL en un panel.
  */
 class CorsTest extends TestCase
 {
-    public function test_frontend_url_accepts_several_origins_separated_by_commas(): void
+    public function test_frontend_url_accepts_several_origins_ignoring_spaces_and_trailing_slashes(): void
     {
         $this->assertSame(['http://localhost:5173', 'http://127.0.0.1:5173'], config('cors.allowed_origins'));
     }
