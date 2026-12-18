@@ -1,75 +1,40 @@
-# React + TypeScript + Vite
+# Frontend · Gestión de hoteles
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Aplicación web en **React 19 + TypeScript + Vite** que consume la API del backend. Se ejecuta en http://localhost:5173.
 
-Currently, two official plugins are available:
+La guía completa de instalación, la arquitectura y las decisiones están en el [README principal](../README.md).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Puesta en marcha rápida
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+cp .env.example .env   # VITE_API_URL=https://decameron-api.ddev.site/api
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Requiere Node.js 22 (o 20.19+) y el backend encendido.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Comandos
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm run dev         # servidor de desarrollo
+npm test            # tests con Vitest (API simulada con MSW)
+npm run test:watch  # tests en modo observación
+npm run lint        # ESLint
+npm run build       # compila TypeScript y genera dist/
 ```
+
+## Dónde está cada cosa
+
+| Carpeta | Contenido |
+|---|---|
+| `src/api/` | Capa tipada de acceso a la API: los componentes no hacen `fetch` directo |
+| `src/queries/` | Hooks de TanStack Query (caché, mutaciones e invalidación) |
+| `src/schemas/` | Validaciones con Zod (las mismas reglas que el backend) |
+| `src/features/` | Formularios y tablas de hoteles y habitaciones |
+| `src/pages/` | Pantallas, una por ruta |
+| `src/components/` | Componentes de interfaz reutilizables, layout y avisos |
+| `src/lib/`, `src/hooks/` | Utilidades |
+| `src/test/` | API simulada con MSW, datos de prueba y utilidades de render |
+
+Stack: React Router, TanStack Query, React Hook Form + Zod, Tailwind CSS y Vitest + Testing Library.

@@ -1,58 +1,47 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Backend · API de gestión de hoteles
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API REST en **Laravel 13** (PHP 8.4) con **PostgreSQL 18**, que corre en **DDEV** (proyecto `decameron-api`, https://decameron-api.ddev.site/api/v1).
 
-## About Laravel
+La guía completa de instalación, la arquitectura y las decisiones están en el [README principal](../README.md); la referencia de endpoints, en [`docs/api.md`](../docs/api.md).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Puesta en marcha rápida
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+cp .env.example .env
+ddev start
+ddev composer install
+ddev artisan key:generate
+ddev artisan migrate --seed
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Comandos
 
-## Contributing
+Todo pasa por DDEV; no se usan `php` ni `composer` directos.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+ddev artisan test                 # tests de feature contra la base PostgreSQL "testing"
+ddev exec vendor/bin/pint         # formato del código
+ddev artisan migrate:fresh --seed # reiniciar la base con catálogos y hotel de ejemplo
+ddev psql                         # consola de PostgreSQL
+```
 
-## Code of Conduct
+## Dónde está cada cosa
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+| Carpeta | Contenido |
+|---|---|
+| `routes/api.php` | Rutas `/api/v1` |
+| `app/Http/Controllers/Api/V1/` | Controladores delgados |
+| `app/Http/Requests/` | Validación de entrada (`FormRequest`) |
+| `app/Rules/` | Reglas de negocio reutilizables |
+| `app/Contracts/`, `app/Services/` | Interfaces y servicios con la lógica de negocio |
+| `app/Providers/DomainServiceProvider.php` | Registro interfaz → servicio |
+| `app/Http/Resources/` | Forma de las respuestas JSON |
+| `app/Models/` | Modelos Eloquent |
+| `database/migrations/`, `database/seeders/` | Esquema con restricciones y datos iniciales |
+| `lang/es/` | Mensajes en español |
+| `tests/Feature/` | Tests de API, servicios, esquema y seeders |
 
-## Security Vulnerabilities
+## Variables de entorno propias
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- `FRONTEND_URL`: orígenes permitidos por CORS, separados por coma (por defecto `http://localhost:5173`).
+- `APP_LOCALE=es`: mensajes de validación en español.
