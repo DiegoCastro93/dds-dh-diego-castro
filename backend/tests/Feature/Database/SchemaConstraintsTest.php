@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Database;
 
-use App\Models\Accommodation;
 use App\Models\Hotel;
 use App\Models\HotelRoom;
-use App\Models\RoomType;
-use Database\Seeders\CatalogSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\WithCatalogs;
 use Tests\TestCase;
 
 /**
@@ -24,16 +22,7 @@ use Tests\TestCase;
 class SchemaConstraintsTest extends TestCase
 {
     use RefreshDatabase;
-
-    /**
-     * Siembra solo los catálogos, dentro de la transacción de cada test.
-     */
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        $this->seed(CatalogSeeder::class);
-    }
+    use WithCatalogs;
 
     public function test_rejects_a_room_type_and_accommodation_combination_that_is_not_allowed(): void
     {
@@ -173,17 +162,5 @@ class SchemaConstraintsTest extends TestCase
         $hotel = Hotel::factory()->create(['name' => "  Decameron \t  Barú  "]);
 
         $this->assertDatabaseHas('hotels', ['id' => $hotel->id, 'name' => 'Decameron Barú']);
-    }
-
-    /**
-     * Agrega habitaciones a un hotel buscando el tipo y la acomodación por código.
-     */
-    private function addRooms(Hotel $hotel, string $roomType, string $accommodation, int $quantity): HotelRoom
-    {
-        return $hotel->rooms()->create([
-            'room_type_id' => RoomType::query()->where('code', $roomType)->valueOrFail('id'),
-            'accommodation_id' => Accommodation::query()->where('code', $accommodation)->valueOrFail('id'),
-            'quantity' => $quantity,
-        ]);
     }
 }

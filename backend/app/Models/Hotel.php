@@ -53,6 +53,17 @@ class Hotel extends Model
     }
 
     /**
+     * Total de habitaciones configuradas, opcionalmente sin contar un registro
+     * (el que se está editando).
+     */
+    public function configuredRooms(?HotelRoom $except = null): int
+    {
+        return (int) $this->rooms()
+            ->when($except, fn ($query) => $query->whereKeyNot($except->getKey()))
+            ->sum('quantity');
+    }
+
+    /**
      * Recorta y colapsa los espacios del nombre antes de guardarlo.
      *
      * @return Attribute<string, string>
