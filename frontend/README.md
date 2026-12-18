@@ -12,7 +12,9 @@ npm install
 npm run dev
 ```
 
-Requiere Node.js 22 (o 20.19+) y el backend encendido.
+Requiere Node.js 22 (o 20.19+) y el backend encendido. `npm run build` falla si falta `VITE_API_URL`.
+
+En producción se publica en Vercel con la configuración de [`vercel.json`](vercel.json) (build y rewrite de SPA). Ver [Despliegue](../README.md#despliegue).
 
 ## Comandos
 

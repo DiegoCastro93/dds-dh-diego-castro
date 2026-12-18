@@ -45,3 +45,5 @@ ddev psql                         # consola de PostgreSQL
 
 - `FRONTEND_URL`: orígenes permitidos por CORS, separados por coma (por defecto `http://localhost:5173`).
 - `APP_LOCALE=es`: mensajes de validación en español.
+
+En producción corre en Laravel Cloud (comandos de build y deploy, y variables, en la sección [Despliegue](../README.md#despliegue) del README principal).

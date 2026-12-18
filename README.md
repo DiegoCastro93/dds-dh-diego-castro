@@ -48,6 +48,7 @@ El proyecto tiene dos partes **totalmente desacopladas** que solo se comunican p
 | Backend | PHP 8.4, Laravel 13.48, PHPUnit 12, Pint |
 | Base de datos | PostgreSQL 18 |
 | Entorno local del backend | DDEV 1.25 (Docker): nginx + PHP-FPM + PostgreSQL |
+| Producción | Laravel Cloud (API + Serverless Postgres) y Vercel (frontend) |
 | Frontend | React 19, TypeScript 6, Vite 8, React Router 8 |
 | Datos y formularios | TanStack Query 5, React Hook Form 7, Zod 4 |
 | Estilos | Tailwind CSS 4 |
@@ -116,6 +117,7 @@ decameron-hoteles/
 │   ├── routes/api.php        rutas /api/v1
 │   └── tests/Feature/        tests de feature contra PostgreSQL
 ├── frontend/                 React + TypeScript + Vite
+│   ├── vercel.json           configuración de Vercel (build y rewrite de SPA)
 │   └── src/
 │       ├── api/              capa tipada de acceso a la API
 │       ├── queries/          hooks de TanStack Query
@@ -145,7 +147,7 @@ decameron-hoteles/
 
 Además, el formato del NIT (`^\d{5,10}-\d$`) se valida en el front (`HotelFormPages.test.tsx`), en el backend (`test_store_rejects_a_nit_with_invalid_format`, `test_store_accepts_the_example_nit_without_checking_the_verification_digit`) y en la BD (`CHECK`, `SchemaConstraintsTest`).
 
-En total hay **105 tests en el backend** (PHPUnit, contra una base PostgreSQL `testing`) y **76 en el frontend** (Vitest).
+En total hay **107 tests en el backend** (PHPUnit, contra una base PostgreSQL `testing`) y **76 en el frontend** (Vitest).
 
 ## Decisiones y supuestos
 
@@ -243,7 +245,7 @@ Comprueba que todo funciona corriendo los tests:
 ddev artisan test
 ```
 
-✅ **Deberías ver** `Tests: 105 passed` en verde.
+✅ **Deberías ver** `Tests: 107 passed` en verde.
 
 Abre en el navegador https://decameron-api.ddev.site/api/v1/hotels
 
@@ -317,10 +319,107 @@ El dump se generó con `--no-owner --no-privileges`, así que se puede restaurar
 | `npm run dev` dice `Port 5173 is already in use` | Ya hay otro servidor de Vite abierto. Ciérralo (`Ctrl + C` en su terminal) y vuelve a intentar. Si necesitas otro puerto, agrega ese origen a `FRONTEND_URL` del backend. |
 | `ddev artisan test` falla con `database "testing" does not exist` | Corre `ddev restart`. Al arrancar, DDEV crea la base `testing` que usan los tests. |
 | `npm install` falla o Vite exige otra versión de Node | Instala Node.js 22 LTS (Vite 8 necesita 20.19 o superior). |
+| `npm run build` falla con `VITE_API_URL debe ser la URL de la API` | Falta `frontend/.env` (o la variable `VITE_API_URL`). Créalo con `cp .env.example .env`. El build se niega a compilar sin la URL de la API para no publicar una aplicación rota. |
 
 ## Despliegue
 
-> **Pendiente.** Esta sección se completa en la Fase 5 (despliegue en la nube).
+En producción, el frontend y la API se despliegan por separado desde la rama `main` de GitHub. Cada `git push` a `main` vuelve a desplegar ambos.
+
+```mermaid
+flowchart LR
+    U["Navegador"] -- "HTTPS" --> V["Vercel<br/>frontend/ (estático)"]
+    U -- "HTTPS + JSON<br/>CORS: solo el dominio de Vercel" --> LB["Balanceador de Laravel Cloud"]
+    LB -- "X-Forwarded-Proto: https" --> API["Laravel Cloud<br/>backend/ (PHP 8.4)"]
+    API --> PG[("Serverless Postgres 18<br/>Laravel Cloud")]
+```
+
+| | URL |
+|---|---|
+| Aplicación (Vercel) | `https://<front>.vercel.app` *(se completa tras el primer despliegue)* |
+| API (Laravel Cloud) | `https://<api>.laravel.cloud/api/v1` *(se completa tras el primer despliegue)* |
+
+En los pasos, `<api>` y `<front>` son los dominios que asigna cada plataforma.
+
+### 1. API en Laravel Cloud
+
+1. **Crear la aplicación:** conecta el repositorio de GitHub, rama `main`, y elige **`backend`** como directorio raíz (*root directory*). Cloud usa esa carpeta para el build, los comandos y la ejecución.
+2. **Runtime:** en *General Settings*, elige **PHP 8.4**. El predeterminado de Cloud es una versión más nueva, pero el proyecto se desarrolla y prueba en 8.4.
+3. **Base de datos:** agrega un recurso **Serverless Postgres**, versión **18**, y adjúntalo al entorno. Cloud inyecta `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD`. Usa la conexión directa que inyecta Cloud, no el *pooler*.
+4. **Comandos de build:**
+   ```bash
+   composer install --no-dev --optimize-autoloader --no-interaction
+   php artisan optimize
+   ```
+5. **Comandos de deploy** (corren en cada despliegue, antes de publicarlo):
+   ```bash
+   php artisan migrate --force
+   php artisan db:seed --class=CatalogSeeder --force
+   ```
+6. **Variables de entorno:**
+
+   | Variable | Valor | Nota |
+   |---|---|---|
+   | `APP_NAME` | `Decameron API` | |
+   | `APP_ENV` | `production` | |
+   | `APP_DEBUG` | `false` | Nunca `true` en producción: expondría trazas y configuración. |
+   | `APP_KEY` | `base64:…` | Si Cloud no la generó, crea una con `ddev artisan key:generate --show` (desde `backend/`) y pégala. |
+   | `APP_URL` | `https://<api>.laravel.cloud` | Sin `/api`. |
+   | `APP_LOCALE` | `es` | Mensajes de validación en español. |
+   | `FRONTEND_URL` | `https://<front>.vercel.app` | Único origen permitido por CORS. Si luego usas un dominio propio, agrégalo separado por coma. |
+   | `SESSION_DRIVER` | `cookie` | La API no usa sesiones; así las visitas a `/` no escriben en la base ni la despiertan. |
+   | `DB_SSLMODE` | `require` | Conexión cifrada con la base. |
+
+   No agregues las `DB_*` (las inyecta Cloud al adjuntar la base) ni `LOG_CHANNEL`: Cloud usa su propio canal (`laravel-cloud-socket`) para que los logs lleguen a su panel, y uno personalizado lo reemplazaría.
+7. **Desplegar** y anotar el dominio `https://<api>.laravel.cloud`. Comprueba que `https://<api>.laravel.cloud/api/v1/cities` responde un JSON con 31 ciudades.
+8. **Hotel de ejemplo, una sola vez:** en la pestaña *Commands* del entorno, abre la consola y corre:
+   ```bash
+   php artisan db:seed --class=DemoSeeder --force
+   ```
+   También se puede con la CLI de Cloud (`cloud command:run`).
+
+### 2. Frontend en Vercel
+
+1. **Importar el proyecto:** elige el mismo repositorio y, en *Root Directory*, escribe **`frontend`**. El preset (Vite), la instalación (`npm ci`), el build (`npm run build`) y la carpeta de salida (`dist`) vienen de [`frontend/vercel.json`](frontend/vercel.json), así que no hay que cambiarlos.
+2. **Node.js:** en *Settings → Build and Deployment*, elige **22.x**, la versión con la que se prueba el proyecto.
+3. **Variable de entorno** para *Production*:
+
+   | Variable | Valor | Nota |
+   |---|---|---|
+   | `VITE_API_URL` | `https://<api>.laravel.cloud/api` | Sin `/v1` ni `/` al final. Se incrusta al compilar: si la cambias, vuelve a desplegar. |
+
+4. **Desplegar** y anotar el dominio `https://<front>.vercel.app`.
+
+### 3. Conectar ambos
+
+En Laravel Cloud, pon en `FRONTEND_URL` el dominio de Vercel y **vuelve a desplegar** la API. La configuración se cachea en el build (`php artisan optimize`), así que los cambios de variables se aplican en el siguiente despliegue.
+
+### 4. Comprobación final
+
+```bash
+API=https://<api>.laravel.cloud
+FRONT=https://<front>.vercel.app
+
+curl -s -o /dev/null -w '%{http_code}\n' $API/up                       # 200
+curl -s "$API/api/v1/hotels" | grep -o '"first":"https:'                 # "first":"https: (paginación con https)
+curl -si -X OPTIONS "$API/api/v1/hotels" -H "Origin: $FRONT" \
+  -H 'Access-Control-Request-Method: POST' | grep -i allow-origin       # el dominio de Vercel
+curl -s -o /dev/null -w '%{http_code}\n' "$FRONT/hoteles/1"             # 200 (rewrite de SPA)
+```
+
+Luego, en el navegador:
+- abre la aplicación y recarga la página dentro del detalle de un hotel: no debe dar 404;
+- crea un hotel, agrégale habitaciones y elimínalo;
+- en la consola del navegador no deben aparecer errores de CORS.
+
+### Qué pasa en cada despliegue y por qué
+
+- **Migraciones y catálogos en cada despliegue.** `migrate --force` aplica solo lo nuevo. `CatalogSeeder` es idempotente: actualiza o crea ciudades, tipos, acomodaciones y combinaciones sin duplicarlos.
+- **El hotel de ejemplo, una sola vez.** No va en los comandos de deploy: en cada despliegue lo volvería a crear si alguien lo borró y le reiniciaría las habitaciones.
+- **Build sin npm.** La API no usa assets de Vite. `php artisan optimize` cachea configuración, rutas, eventos y vistas en el build, como recomienda Cloud.
+- **Detrás del balanceador.** Cloud termina HTTPS y reenvía la petición con cabeceras `X-Forwarded-*`. La app confía en ellas (`trustProxies` en `bootstrap/app.php`) para generar las URLs con `https://`, por ejemplo los enlaces de paginación.
+- **CORS solo para el dominio de producción.** Las *preview deployments* de Vercel no pueden llamar a la API. A cada origen de `FRONTEND_URL` se le quitan los espacios y la `/` final.
+- **Serverless Postgres.** La base hiberna cuando no recibe consultas. La primera petición después de un rato tarda unos cientos de milisegundos más.
+- **El build del frontend exige `VITE_API_URL`.** Si falta o no es una URL válida, `npm run build` falla en vez de publicar una aplicación rota.
 
 ## Comandos útiles
 

@@ -3,6 +3,7 @@
 API JSON del sistema de gestión de hoteles. La consume el frontend (`frontend/src/api/`), pero se puede usar desde cualquier cliente HTTP.
 
 - **URL base (local, DDEV):** `https://decameron-api.ddev.site/api/v1`
+- **URL base (producción, Laravel Cloud):** `https://<api>.laravel.cloud/api/v1` (ver [Despliegue](../README.md#despliegue))
 - **Formato:** JSON. En `POST`, `PUT` y `PATCH` se envía `Content-Type: application/json`.
 - **Autenticación:** ninguna (no se requiere).
 - **Idioma:** los mensajes de error vienen en español.
